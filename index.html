@@ -43,6 +43,19 @@ progress{width:100%;height:16px;accent-color:#ffc531}
 #pad button{touch-action:none;margin:0}
 #move{display:flex;gap:8px}#move button{width:68px;height:68px;border-radius:50%;font-size:1.6rem}
 #hits{display:grid;grid-template-columns:78px 78px;gap:8px}#hits button{height:64px;padding:4px;direction:rtl}
+.m{filter:none}
+.m i{box-shadow:none}
+.m .torso{left:2px;top:62px;width:86px;height:76px;border-radius:50% 55% 48% 52%;background-image:radial-gradient(circle at 65% 30%,#fff9,transparent 35%),radial-gradient(circle at 30% 80%,#0007,transparent 65%)}
+.m .head{left:22px;top:10px;width:64px;height:64px;border-color:#fff3c4;background-color:#fff3c4;background-image:radial-gradient(circle at 68% 40%,#111 5px,#fff 6px 10px,transparent 11px);box-shadow:inset -9px -7px 12px #0004}
+.head::before{content:"";position:absolute;left:12px;top:-16px;width:16px;height:18px;border-radius:50%;background:#e02b2b;box-shadow:13px -3px #e02b2b,25px 4px #c51f1f}
+.head::after{content:"";position:absolute;right:-20px;top:30px;border-left:24px solid #ff9f1c;border-block:9px solid transparent}
+.m .arm{width:30px;height:48px;top:74px;border-radius:50% 50% 50% 90%;background:var(--c);filter:brightness(.8);border:2px solid #fff6}
+.m .leg{width:10px;top:130px;height:48px;background:#ff9f1c}
+.leg::after{content:"";position:absolute;bottom:-3px;left:-4px;width:28px;height:9px;border-radius:8px;background:#ff9f1c}
+.m .l1{left:28px}.m .l2{left:54px}
+.punch .m .a2{height:70px}.kick .m .l2{height:66px}
+.f{transition:left .08s linear,translate .1s,rotate .3s}
+#world{transition:transform .1s linear;will-change:transform}
 </style>
 </head>
 <body>
@@ -89,8 +102,8 @@ function place(){
 const stop=()=>clearInterval(walk);
 document.querySelectorAll('[data-dir]').forEach(b=>{
  b.onpointerdown=e=>{e.preventDefault();stop();b.setPointerCapture(e.pointerId);
-  const step=()=>{if(!state||(state.p[me]&&state.p[me].hp<=0))return;pos[me]=Math.max(50,Math.min(826,pos[me]+18*b.dataset.dir));place();posRef.child(String(me)).set(pos[me]).catch(fail)};
-  step();walk=setInterval(step,100)};
+  const step=()=>{if(!state||(state.p[me]&&state.p[me].hp<=0))return;pos[me]=Math.max(50,Math.min(826,pos[me]+30*b.dataset.dir));place();posRef.child(String(me)).set(pos[me]).catch(fail)};
+  step();walk=setInterval(step,80)};
  b.onpointerup=b.onpointercancel=b.onlostpointercapture=stop;
  b.oncontextmenu=e=>e.preventDefault()});
 const fail=e=>$('err').textContent='حصلت مشكلة: '+e.message;
@@ -134,7 +147,7 @@ function render(r){
   $('f'+i).classList.toggle('block',!!p.block);
   $('f'+i).style.rotate=p.hp?'0deg':(i?'90deg':'-90deg')});
  if(r.n>seen&&r.last){const a=$('f'+r.last.by),t=$('f'+(1-r.last.by));
-  const {m,d}=r.last;if(m!=='block'&&a&&t){a.classList.add('go',m);if(d)t.classList.add('hit');setTimeout(()=>{a.classList.remove('go',m);t.classList.remove('hit')},400)}}
+  const {m,d}=r.last;if(m!=='block'&&a&&t){a.classList.add('go',m);if(d)t.classList.add('hit');setTimeout(()=>{a.classList.remove('go',m);t.classList.remove('hit')},250)}}
  seen=r.n;place();
  const ready=r.p[1],loser=ready?[0,1].find(i=>r.p[i].hp<=0):undefined,over=loser!==undefined;
  $('msg').textContent=!ready?'ابعت الكود لصاحبك':over?r.p[1-loser].name+' كسب! 🏆':r.last?r.p[r.last.by].name+(r.last.d?' ضرب (-'+r.last.d+')':r.last.m==='block'?' بيدافع':' ضربته طاشت'):'الجرس ضرب!';
@@ -144,7 +157,7 @@ function render(r){
  $('sp').textContent=power<3?`القاضية (${power}/3)`:'القاضية';
  $('again').hidden=!over}
 document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{
- if(Date.now()-last<800)return;last=Date.now();
+ if(Date.now()-last<450)return;last=Date.now();
  const m=b.dataset.m,roll=Math.random(),extra=Math.random();
  ref.transaction(r=>{
   if(!r||!r.p[1]||r.p[0].hp<=0||r.p[1].hp<=0)return r;
