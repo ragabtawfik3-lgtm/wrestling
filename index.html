@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حلبة الأبطال أونلاين</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:480px;padding:12px;background:#101a30;color:#fff;font-family:system-ui,sans-serif;text-align:center}
+input,button{font:inherit;border-radius:10px;border:2px solid #4c8fd6;padding:10px;margin:4px 0;width:100%}
+button{background:#2f6fb0;color:#fff;font-weight:700;touch-action:manipulation}
+button:disabled{opacity:.4}
+input[type=color]{height:48px;padding:2px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+progress{width:100%;height:16px;accent-color:#ffc531}
+#ring{direction:ltr;height:270px;position:relative;overflow:hidden;border-radius:14px;margin:8px 0;background:linear-gradient(transparent 40%,#d7263d 40% 42%,transparent 42% 55%,#fff 55% 57%,transparent 57% 78%,#c9d6ea 78%,#6f86ad),radial-gradient(circle,#8a93b855 3px,transparent 4px) 0 0/18px 16px,#0b1028}
+.f{position:absolute;bottom:24px;width:90px;transition:translate .15s;filter:drop-shadow(0 8px 4px #0008)}
+#f0{left:16%}#f1{right:16%}
+#f0.go{translate:65px 0}#f1.go{translate:-65px 0}
+.hit{filter:brightness(1.9) drop-shadow(0 0 16px #ffc531)}
+.head{width:66px;height:66px;margin:auto;border-radius:50%;background:#e0a878 center/cover;border:3px solid #fff}
+.body{width:60px;height:76px;margin:auto;border-radius:26px 26px 8px 8px;box-shadow:inset -12px -6px 14px #0006,inset 8px 6px 10px #fff5}
+.legs{width:56px;height:46px;margin:auto;border-inline:21px solid #232b45;border-bottom:12px solid #ffc531}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<h1>حلبة الأبطال</h1>
+<main id="setup">
+<input id="name" placeholder="اسم مصارعك" maxlength="14">
+<input id="color" type="color" value="#d7263d" aria-label="لون اللبس">
+<label>صورة الوش (اختياري)<input id="photo" type="file" accept="image/*"></label>
+<button id="create">افتح أوضة جديدة</button>
+<input id="code" placeholder="كود الأوضة" maxlength="6" autocapitalize="characters">
+<button id="join">ادخل بالكود</button>
+</main>
+<main id="game" hidden>
+<p>كود الأوضة: <b id="room"></b></p>
+<div class="two" dir="ltr"><div><span id="n0"></span><progress id="h0" max="100"></progress></div><div><span id="n1"></span><progress id="h1" max="100"></progress></div></div>
+<div id="ring"></div>
+<p id="msg"></p>
+<div class="two">
+<button data-m="punch">لكمة</button><button data-m="kick">رفسة</button>
+<button data-m="block">دفاع</button><button data-m="special" id="sp">القاضية</button>
+</div>
+<button id="again" hidden>ماتش تاني</button>
+<button id="leave">خروج ومسح الأوضة</button>
+</main>
+<p id="err" role="alert"></p>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+firebase.initializeApp({
+ apiKey:"AIzaSyDng5j1yaZqkzzYieFuWN6vIjLxnuaCCZ8",
+ authDomain:"wrestling-568db.firebaseapp.com",
+ databaseURL:"https://wrestling-568db-default-rtdb.europe-west1.firebasedatabase.app",
+ projectId:"wrestling-568db",
+ appId:"1:506574769982:web:dd7226f9960854e902e66f"
+});
+const $=id=>document.getElementById(id);
+let ref,me,face='',seen=0,last=0,state;
+const fail=e=>$('err').textContent='حصلت مشكلة: '+e.message;
+$('photo').onchange=e=>{
+ const f=e.target.files[0];if(!f)return;
+ const img=new Image();
+ img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=160;const s=Math.min(img.width,img.height);
+  c.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,160,160);face=c.toDataURL('image/jpeg',.7);URL.revokeObjectURL(img.src)};
+ img.src=URL.createObjectURL(f)};
+const player=()=>({name:$('name').value.trim()||'مصارع',color:$('color').value,face,hp:100,power:0,block:false});
+function enter(code,i){
+ me=i;$('room').textContent=code;$('setup').hidden=true;$('game').hidden=false;$('err').textContent='';
+ ref.on('value',s=>render(s.val()),fail)}
+$('create').onclick=async()=>{
+ try{const abc='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const code=Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>abc[n%abc.length]).join('');
+  ref=firebase.database().ref('rooms/'+code);
+  await ref.set({p:{0:player()},n:0});enter(code,0)}catch(e){fail(e)}};
+$('join').onclick=async()=>{
+ try{const code=$('code').value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{6}$/.test(code))return $('err').textContent='اكتب الكود المكون من 6 حروف';
+  ref=firebase.database().ref('rooms/'+code);
+  if(!(await ref.get()).exists())return $('err').textContent='الأوضة مش موجودة';
+  const mine=player();
+  const res=await ref.transaction(r=>{if(!r)return r;if(r.p[1])return;r.p[1]=mine;return r});
+  if(!res.committed||!res.snapshot.exists())return $('err').textContent='الأوضة مليانة أو اتمسحت';
+  enter(code,1)}catch(e){fail(e)}};
+function render(r){
+ if(!r)return reset('الأوضة اتقفلت');
+ state=r;
+ if(!$('f0'))$('ring').innerHTML='';
+ [0,1].forEach(i=>{const p=r.p[i];if(!p){$('n'+i).textContent='مستني...';$('h'+i).value=0;return}
+  $('n'+i).textContent=p.name;$('h'+i).value=p.hp;
+  if(!$('f'+i)){const d=document.createElement('div');d.className='f';d.id='f'+i;d.innerHTML='<div class="head"></div><div class="body"></div><div class="legs"></div>';
+   d.children[1].style.backgroundColor=p.color;
+   if(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p.face))d.children[0].style.backgroundImage=`url("${p.face}")`;
+   $('ring').append(d)}
+  $('f'+i).style.rotate=p.hp?'0deg':(i?'90deg':'-90deg')});
+ if(r.n>seen&&r.last){const a=$('f'+r.last.by),t=$('f'+(1-r.last.by));
+  if(r.last.d&&a&&t){a.classList.add('go');t.classList.add('hit');setTimeout(()=>{a.classList.remove('go');t.classList.remove('hit')},250)}}
+ seen=r.n;
+ const ready=r.p[1],loser=ready?[0,1].find(i=>r.p[i].hp<=0):undefined,over=loser!==undefined;
+ $('msg').textContent=!ready?'ابعت الكود لصاحبك':over?r.p[1-loser].name+' كسب! 🏆':r.last?r.p[r.last.by].name+(r.last.d?' ضرب (-'+r.last.d+')':r.last.m==='block'?' بيدافع':' ضربته طاشت'):'الجرس ضرب!';
+ document.querySelectorAll('[data-m]').forEach(b=>b.disabled=!ready||over);
+ const power=r.p[me].power;
+ if(power<3)$('sp').disabled=true;
+ $('sp').textContent=power<3?`القاضية (${power}/3)`:'القاضية';
+ $('again').hidden=!over}
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{
+ if(Date.now()-last<800)return;last=Date.now();
+ const m=b.dataset.m,roll=Math.random(),extra=Math.random();
+ ref.transaction(r=>{
+  if(!r||!r.p[1]||r.p[0].hp<=0||r.p[1].hp<=0)return r;
+  const a=r.p[me],t=r.p[1-me];let d=0;
+  if(m==='special'&&a.power<3)return r;
+  a.block=m==='block';
+  if(m!=='block'){const [base,range,acc]={punch:[7,5,.9],kick:[12,8,.7],special:[28,10,.9]}[m];
+   if(roll<acc){d=base+Math.floor(extra*range);if(t.block)d=Math.ceil(d/4);t.block=false}
+   t.hp=Math.max(0,t.hp-d)}
+  a.power=m==='special'?0:Math.min(3,a.power+1);
+  r.n++;r.last={by:me,m,d};return r},e=>{if(e)fail(e)},false)});
+$('again').onclick=()=>ref.transaction(r=>{if(!r)return r;Object.values(r.p).forEach(p=>{p.hp=100;p.power=0;p.block=false});r.last=null;return r});
+function reset(text){ref.off();seen=0;$('ring').innerHTML='';$('game').hidden=true;$('setup').hidden=false;$('err').textContent=text}
+$('leave').onclick=()=>{const old=ref;reset('');old.remove().catch(fail)};
+</script>
+</body>
+</html>
