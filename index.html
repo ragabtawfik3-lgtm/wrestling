@@ -15,10 +15,9 @@ input[type=color]{height:48px;padding:2px}
 progress{width:100%;height:16px;accent-color:#ffc531}
 #ring{direction:ltr;height:270px;position:relative;overflow:hidden;border-radius:14px;margin:8px 0;background:linear-gradient(transparent 40%,#d7263d 40% 42%,transparent 42% 55%,#fff 55% 57%,transparent 57% 78%,#c9d6ea 78%,#6f86ad),radial-gradient(circle,#8a93b855 3px,transparent 4px) 0 0/18px 16px,#0b1028}
 .f{position:absolute;bottom:26px;width:90px;height:180px;transition:translate .15s,rotate .4s;transform-origin:50% 100%}
-#f0{left:16%}#f1{right:16%}
-#f0.go{translate:55px 0}#f1.go{translate:-55px 0}
+.f.go{translate:35px 0}.f.go.left{translate:-35px 0}
 .m{position:relative;height:100%;filter:drop-shadow(0 10px 5px #0009);animation:idle 1s ease-in-out infinite alternate}
-#f1 .m{scale:-1 1}#f1 .head{scale:-1 1}
+.left .m{scale:-1 1}.left .head{scale:-1 1}
 @keyframes idle{to{translate:0 4px}}
 .m i{position:absolute;display:block;box-shadow:inset -8px -5px 9px #0006,inset 5px 4px 7px #fff4;transition:rotate .12s,height .12s}
 .head{left:14px;top:0;width:62px;height:62px;border-radius:50%;background:#e0a878 center/cover;border:3px solid #fff;z-index:3}
@@ -37,6 +36,13 @@ progress{width:100%;height:16px;accent-color:#ffc531}
 #ring:has(.hit){animation:shake .25s}
 @keyframes shake{30%{translate:-7px 3px}70%{translate:7px -3px}}
 [hidden]{display:none!important}
+#world{position:absolute;left:0;bottom:0;width:900px;height:270px;transform-origin:0 100%;transition:transform .2s;border-inline:12px solid #ffc531;background:linear-gradient(transparent 40%,#d7263d 40% 42%,transparent 42% 55%,#fff 55% 57%,transparent 57% 78%,#c9d6ea 78%,#6f86ad)}
+#ring{background:radial-gradient(circle,#8a93b866 3px,transparent 4px) 0 0/16px 14px,#0b1028}
+.f{transition:left .12s linear,translate .15s,rotate .4s}
+#pad{direction:ltr;display:flex;justify-content:space-between;align-items:center;user-select:none;-webkit-user-select:none}
+#pad button{touch-action:none;margin:0}
+#move{display:flex;gap:8px}#move button{width:68px;height:68px;border-radius:50%;font-size:1.6rem}
+#hits{display:grid;grid-template-columns:78px 78px;gap:8px}#hits button{height:64px;padding:4px;direction:rtl}
 </style>
 </head>
 <body>
@@ -54,9 +60,9 @@ progress{width:100%;height:16px;accent-color:#ffc531}
 <div class="two" dir="ltr"><div><span id="n0"></span><progress id="h0" max="100"></progress></div><div><span id="n1"></span><progress id="h1" max="100"></progress></div></div>
 <div id="ring"></div>
 <p id="msg"></p>
-<div class="two">
-<button data-m="punch">لكمة</button><button data-m="kick">رفسة</button>
-<button data-m="block">دفاع</button><button data-m="special" id="sp">القاضية</button>
+<div id="pad">
+<div id="move"><button data-dir="-1" aria-label="شمال">◀</button><button data-dir="1" aria-label="يمين">▶</button></div>
+<div id="hits"><button data-m="punch">لكمة</button><button data-m="kick">رفسة</button><button data-m="block">دفاع</button><button data-m="special" id="sp">القاضية</button></div>
 </div>
 <button id="again" hidden>ماتش تاني</button>
 <button id="leave">خروج ومسح الأوضة</button>
@@ -73,7 +79,20 @@ firebase.initializeApp({
  appId:"1:506574769982:web:dd7226f9960854e902e66f"
 });
 const $=id=>document.getElementById(id);
-let ref,me,face='',seen=0,last=0,state;
+let ref,posRef,me,face='',seen=0,last=0,state,pos=[300,600],walk;
+function place(){
+ if(!$('world'))return;
+ [0,1].forEach(i=>{const f=$('f'+i);if(!f)return;f.style.left=pos[i]-45+'px';f.classList.toggle('left',pos[i]>pos[1-i]||(pos[i]===pos[1-i]&&i===1))});
+ const w=$('ring').clientWidth,z=Math.min(.72,w/(Math.abs(pos[0]-pos[1])+220));
+ const x=Math.min(0,Math.max(w-900*z,w/2-(pos[0]+pos[1])/2*z));
+ $('world').style.transform=`translateX(${x}px) scale(${z})`}
+const stop=()=>clearInterval(walk);
+document.querySelectorAll('[data-dir]').forEach(b=>{
+ b.onpointerdown=e=>{e.preventDefault();stop();b.setPointerCapture(e.pointerId);
+  const step=()=>{if(!state||(state.p[me]&&state.p[me].hp<=0))return;pos[me]=Math.max(50,Math.min(826,pos[me]+18*b.dataset.dir));place();posRef.child(String(me)).set(pos[me]).catch(fail)};
+  step();walk=setInterval(step,100)};
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=stop;
+ b.oncontextmenu=e=>e.preventDefault()});
 const fail=e=>$('err').textContent='حصلت مشكلة: '+e.message;
 $('photo').onchange=e=>{
  const f=e.target.files[0];if(!f)return;
@@ -84,6 +103,9 @@ $('photo').onchange=e=>{
 const player=()=>({name:$('name').value.trim()||'مصارع',color:$('color').value,face,hp:100,power:0,block:false});
 function enter(code,i){
  me=i;$('room').textContent=code;$('setup').hidden=true;$('game').hidden=false;$('err').textContent='';
+ pos=[300,600];posRef=firebase.database().ref('rooms/'+code+'_pos');
+ posRef.child(String(i)).set(pos[i]).catch(fail);
+ posRef.on('value',s=>{const v=s.val()||{};[0,1].forEach(k=>{if(k!==me&&typeof v[k]==='number')pos[k]=v[k]});place()},fail);
  ref.on('value',s=>render(s.val()),fail)}
 $('create').onclick=async()=>{
  try{const abc='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -102,18 +124,18 @@ $('join').onclick=async()=>{
 function render(r){
  if(!r)return reset('الأوضة اتقفلت');
  state=r;
- if(!$('f0'))$('ring').innerHTML='';
+ if(!$('world'))$('ring').innerHTML='<div id="world"></div>';
  [0,1].forEach(i=>{const p=r.p[i];if(!p){$('n'+i).textContent='مستني...';$('h'+i).value=0;return}
   $('n'+i).textContent=p.name;$('h'+i).value=p.hp;
   if(!$('f'+i)){const d=document.createElement('div');d.className='f';d.id='f'+i;d.innerHTML='<div class="m"><i class="leg l1"></i><i class="arm a1"></i><i class="leg l2"></i><i class="torso"></i><i class="head"></i><i class="arm a2"></i></div>';
    d.style.setProperty('--c',p.color);
    if(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p.face))d.querySelector('.head').style.backgroundImage=`url("${p.face}")`;
-   $('ring').append(d)}
+   $('world').append(d)}
   $('f'+i).classList.toggle('block',!!p.block);
   $('f'+i).style.rotate=p.hp?'0deg':(i?'90deg':'-90deg')});
  if(r.n>seen&&r.last){const a=$('f'+r.last.by),t=$('f'+(1-r.last.by));
   const {m,d}=r.last;if(m!=='block'&&a&&t){a.classList.add('go',m);if(d)t.classList.add('hit');setTimeout(()=>{a.classList.remove('go',m);t.classList.remove('hit')},400)}}
- seen=r.n;
+ seen=r.n;place();
  const ready=r.p[1],loser=ready?[0,1].find(i=>r.p[i].hp<=0):undefined,over=loser!==undefined;
  $('msg').textContent=!ready?'ابعت الكود لصاحبك':over?r.p[1-loser].name+' كسب! 🏆':r.last?r.p[r.last.by].name+(r.last.d?' ضرب (-'+r.last.d+')':r.last.m==='block'?' بيدافع':' ضربته طاشت'):'الجرس ضرب!';
  document.querySelectorAll('[data-m]').forEach(b=>b.disabled=!ready||over);
@@ -130,13 +152,13 @@ document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{
   if(m==='special'&&a.power<3)return r;
   a.block=m==='block';
   if(m!=='block'){const [base,range,acc]={punch:[7,5,.9],kick:[12,8,.7],special:[28,10,.9]}[m];
-   if(roll<acc){d=base+Math.floor(extra*range);if(t.block)d=Math.ceil(d/4);t.block=false}
+   if(roll<acc&&Math.abs(pos[0]-pos[1])<={punch:110,kick:135,special:160}[m]){d=base+Math.floor(extra*range);if(t.block)d=Math.ceil(d/4);t.block=false}
    t.hp=Math.max(0,t.hp-d)}
   a.power=m==='special'?0:Math.min(3,a.power+1);
   r.n++;r.last={by:me,m,d};return r},e=>{if(e)fail(e)},false)});
 $('again').onclick=()=>ref.transaction(r=>{if(!r)return r;Object.values(r.p).forEach(p=>{p.hp=100;p.power=0;p.block=false});r.last=null;return r});
-function reset(text){ref.off();seen=0;$('ring').innerHTML='';$('game').hidden=true;$('setup').hidden=false;$('err').textContent=text}
-$('leave').onclick=()=>{const old=ref;reset('');old.remove().catch(fail)};
+function reset(text){stop();ref.off();posRef.off();state=null;seen=0;$('ring').innerHTML='';$('game').hidden=true;$('setup').hidden=false;$('err').textContent=text}
+$('leave').onclick=()=>{const old=ref;reset('');old.remove().catch(fail);posRef.remove().catch(fail)};
 </script>
 </body>
 </html>
