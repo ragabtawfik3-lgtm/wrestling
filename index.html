@@ -14,13 +14,28 @@ input[type=color]{height:48px;padding:2px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 progress{width:100%;height:16px;accent-color:#ffc531}
 #ring{direction:ltr;height:270px;position:relative;overflow:hidden;border-radius:14px;margin:8px 0;background:linear-gradient(transparent 40%,#d7263d 40% 42%,transparent 42% 55%,#fff 55% 57%,transparent 57% 78%,#c9d6ea 78%,#6f86ad),radial-gradient(circle,#8a93b855 3px,transparent 4px) 0 0/18px 16px,#0b1028}
-.f{position:absolute;bottom:24px;width:90px;transition:translate .15s;filter:drop-shadow(0 8px 4px #0008)}
+.f{position:absolute;bottom:26px;width:90px;height:180px;transition:translate .15s,rotate .4s;transform-origin:50% 100%}
 #f0{left:16%}#f1{right:16%}
-#f0.go{translate:65px 0}#f1.go{translate:-65px 0}
-.hit{filter:brightness(1.9) drop-shadow(0 0 16px #ffc531)}
-.head{width:66px;height:66px;margin:auto;border-radius:50%;background:#e0a878 center/cover;border:3px solid #fff}
-.body{width:60px;height:76px;margin:auto;border-radius:26px 26px 8px 8px;box-shadow:inset -12px -6px 14px #0006,inset 8px 6px 10px #fff5}
-.legs{width:56px;height:46px;margin:auto;border-inline:21px solid #232b45;border-bottom:12px solid #ffc531}
+#f0.go{translate:55px 0}#f1.go{translate:-55px 0}
+.m{position:relative;height:100%;filter:drop-shadow(0 10px 5px #0009);animation:idle 1s ease-in-out infinite alternate}
+#f1 .m{scale:-1 1}#f1 .head{scale:-1 1}
+@keyframes idle{to{translate:0 4px}}
+.m i{position:absolute;display:block;box-shadow:inset -8px -5px 9px #0006,inset 5px 4px 7px #fff4;transition:rotate .12s,height .12s}
+.head{left:14px;top:0;width:62px;height:62px;border-radius:50%;background:#e0a878 center/cover;border:3px solid #fff;z-index:3}
+.torso{left:18px;top:58px;width:54px;height:66px;border-radius:24px 24px 10px 10px;background-color:var(--c);z-index:1}
+.leg{top:114px;width:24px;height:66px;border-radius:10px;background:linear-gradient(#232b45 75%,#ffc531 75%);transform-origin:50% 8px}
+.l1{left:20px;rotate:14deg}.l2{left:46px;rotate:-14deg;z-index:1}
+.arm{top:66px;width:18px;height:50px;border-radius:10px;background:linear-gradient(#e8b489 68%,#d7263d 68%);transform-origin:50% 8px}
+.a1{left:14px;rotate:-35deg}.a2{left:56px;rotate:-65deg;z-index:2}
+.punch .a2{rotate:-92deg;height:74px}
+.kick .l2{rotate:-95deg;height:82px}
+.block .arm{rotate:-145deg;z-index:4}
+.special .m{animation:spin .4s}
+@keyframes spin{50%{rotate:25deg;translate:0 -50px}}
+.hit .m{filter:brightness(1.8) drop-shadow(0 0 16px #ffc531);translate:-12px 0;animation:none}
+.hit::after{content:"💥";position:absolute;top:40px;left:20px;font-size:52px}
+#ring:has(.hit){animation:shake .25s}
+@keyframes shake{30%{translate:-7px 3px}70%{translate:7px -3px}}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -90,13 +105,14 @@ function render(r){
  if(!$('f0'))$('ring').innerHTML='';
  [0,1].forEach(i=>{const p=r.p[i];if(!p){$('n'+i).textContent='مستني...';$('h'+i).value=0;return}
   $('n'+i).textContent=p.name;$('h'+i).value=p.hp;
-  if(!$('f'+i)){const d=document.createElement('div');d.className='f';d.id='f'+i;d.innerHTML='<div class="head"></div><div class="body"></div><div class="legs"></div>';
-   d.children[1].style.backgroundColor=p.color;
-   if(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p.face))d.children[0].style.backgroundImage=`url("${p.face}")`;
+  if(!$('f'+i)){const d=document.createElement('div');d.className='f';d.id='f'+i;d.innerHTML='<div class="m"><i class="leg l1"></i><i class="arm a1"></i><i class="leg l2"></i><i class="torso"></i><i class="head"></i><i class="arm a2"></i></div>';
+   d.style.setProperty('--c',p.color);
+   if(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p.face))d.querySelector('.head').style.backgroundImage=`url("${p.face}")`;
    $('ring').append(d)}
+  $('f'+i).classList.toggle('block',!!p.block);
   $('f'+i).style.rotate=p.hp?'0deg':(i?'90deg':'-90deg')});
  if(r.n>seen&&r.last){const a=$('f'+r.last.by),t=$('f'+(1-r.last.by));
-  if(r.last.d&&a&&t){a.classList.add('go');t.classList.add('hit');setTimeout(()=>{a.classList.remove('go');t.classList.remove('hit')},250)}}
+  const {m,d}=r.last;if(m!=='block'&&a&&t){a.classList.add('go',m);if(d)t.classList.add('hit');setTimeout(()=>{a.classList.remove('go',m);t.classList.remove('hit')},400)}}
  seen=r.n;
  const ready=r.p[1],loser=ready?[0,1].find(i=>r.p[i].hp<=0):undefined,over=loser!==undefined;
  $('msg').textContent=!ready?'ابعت الكود لصاحبك':over?r.p[1-loser].name+' كسب! 🏆':r.last?r.p[r.last.by].name+(r.last.d?' ضرب (-'+r.last.d+')':r.last.m==='block'?' بيدافع':' ضربته طاشت'):'الجرس ضرب!';
